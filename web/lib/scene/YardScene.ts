@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { Snapshot, TruckDTO, ForkliftDTO, CarDTO, CrateDTO } from '../../../shared/types';
-import { PAL, setPalette, type ThemeName } from './materials';
+import { PAL, setPalette, mk, type ThemeName } from './materials';
 import { buildWorld, type World } from './world';
 import { makeTruck, makeForklift, makeCar, makeCrate } from './models';
+import { YARD_THEMES } from './yards';
 
 export type Pick = { kind: 'truck'; id: string } | { kind: 'forklift'; index: number };
 export interface ScreenLabel { x: number; y: number; text: string }
@@ -40,6 +41,8 @@ export class YardScene {
   private az0 = Math.PI / 4; private el0 = 0.6;
   private az = this.az0; private el = this.el0; private zoom = 1;
   private target = new THREE.Vector3(2, 0, 13);
+  private baseDist = 96;
+  private siteIndex = 0;
   private followIndex: number | null = null;
 
   private trucks = new Map<string, TruckView>();
@@ -59,7 +62,8 @@ export class YardScene {
   onPick: (p: Pick | null) => void = () => {};
   onLabel: (l: ScreenLabel | null) => void = () => {};
 
-  constructor(private canvas: HTMLCanvasElement, private box: HTMLElement) {
+  constructor(private canvas: HTMLCanvasElement, private box: HTMLElement, initialSite = 0) {
+    this.siteIndex = initialSite;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
@@ -71,7 +75,7 @@ export class YardScene {
     this.sun.shadow.bias = -0.0006;
     this.scene.add(this.hemi, this.sun);
 
-    this.w = buildWorld(this.scene);
+    this.w = buildWorld(this.scene, this.siteIndex);
 
     for (let i = 0; i < 3; i++) {
       const m = makeForklift();
@@ -82,7 +86,7 @@ export class YardScene {
 
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(2.6, 3.0, 48),
-      new THREE.MeshBasicMaterial({ color: 0x4c74ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: 0xFF8F3A, transparent: true, opacity: 0.9, side: THREE.DoubleSide }),
     );
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.09; this.ring.visible = false; this.scene.add(this.ring);
 
@@ -95,6 +99,7 @@ export class YardScene {
 
     this.setTheme('light');
     this.resize();
+    this.fitCameraToWorld();
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -110,12 +115,36 @@ export class YardScene {
     this.hemi.intensity = p.hemi; this.hemi.color.setHex(p.hemiSky); this.hemi.groundColor.setHex(p.hemiGround);
     this.sun.intensity = p.dir; this.sun.color.setHex(p.dirColor);
     this.renderer.setClearColor(p.bg, 1);
+    this.applyAccent();
   }
-  setSite(code: string) { this.w.roofDraw(code); }
+  /** Switching sites rebuilds the actual 3D yard (not just a label) and re-frames the camera on it. */
+  setSite(index: number, code: string) {
+    if (index === this.siteIndex && this.w) { this.w.roofDraw(code); return; }
+    this.rebuildWorld(index);
+    this.w.roofDraw(code);
+    this.fitCameraToWorld();
+  }
+  /** Tints the shared roof/container materials with the selected site's accent, on top of the light/dark palette. */
+  private applyAccent() {
+    const theme = YARD_THEMES[this.siteIndex] || YARD_THEMES[0];
+    mk('roof').color.setHex(theme.accent);
+    mk('roofDark').color.setHex(theme.accentDark);
+  }
+  private rebuildWorld(index: number) {
+    this.siteIndex = index;
+    // detach the persistent forklift meshes so only the disposable static geometry gets torn down
+    this.forks.forEach((f) => this.w.world.remove(f.g));
+    this.w.world.traverse((o) => { const geo = (o as THREE.Mesh).geometry; if (geo) geo.dispose(); });
+    this.scene.remove(this.w.world);
+    this.trucks.clear(); this.cars.clear(); this.crates.clear(); this.pads.clear();
+    this.w = buildWorld(this.scene, index);
+    this.forks.forEach((f) => this.w.world.add(f.g));
+    this.applyAccent();
+  }
   setSelectedForklift(i: number | null) { this.selected = i; }
   follow(i: number | null) { this.followIndex = i; if (i === null) { this.target.set(2, 0, 13); this.placeCam(); } }
   zoomBy(f: number) { this.zoom = clamp(this.zoom * f, 0.6, 2.4); this.placeCam(); }
-  rotateBy(d: number) { this.az = clamp(this.az + d, this.az0 - 1.1, this.az0 + 1.1); this.placeCam(); }
+  rotateBy(d: number) { this.az += d; this.placeCam(); }
   reset() { this.az = this.az0; this.el = this.el0; this.zoom = 1; this.followIndex = null; this.target.set(2, 0, 13); this.placeCam(); }
   dispose() {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect();
@@ -126,9 +155,24 @@ export class YardScene {
 
   /* ------------------------------------------------------------------- camera */
   private placeCam() {
-    const d = 96 / this.zoom, t = this.target;
+    const d = this.baseDist / this.zoom, t = this.target;
     this.cam.position.set(t.x + d * Math.cos(this.el) * Math.sin(this.az), t.y + d * Math.sin(this.el), t.z + d * Math.cos(this.el) * Math.cos(this.az));
     this.cam.lookAt(t); this.cam.updateProjectionMatrix();
+  }
+  /** Frames the camera from the actual bounding box of the warehouse building, so the initial (and
+   * post site-switch) view is always correctly scaled instead of relying on one hand-tuned distance. */
+  private fitCameraToWorld() {
+    const theme = YARD_THEMES[this.siteIndex] || YARD_THEMES[0];
+    const box = new THREE.Box3().setFromObject(this.w.wh);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const span = Math.max(size.x, size.z) * theme.camMargin; // per-site margin: tighter on some sites, looser on others
+    const fov = (this.cam.fov * Math.PI) / 180;
+    this.baseDist = span / 2 / Math.tan(fov / 2);
+    this.az0 = Math.PI / 4; this.el0 = 0.6;
+    this.az = this.az0; this.el = this.el0; this.zoom = 1; this.followIndex = null;
+    this.target.set(center.x + 2, 0, center.z + 13);
+    this.placeCam();
   }
   private resize() {
     const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return;
@@ -141,8 +185,8 @@ export class YardScene {
     const dx = e.clientX - this.downX, dy = e.clientY - this.downY;
     if (Math.abs(dx) + Math.abs(dy) > 4) this.moved = true;
     if (this.moved) {
-      this.az = clamp(this.az - dx * 0.005, this.az0 - 1.1, this.az0 + 1.1);
-      this.el = clamp(this.el + dy * 0.003, 0.42, 1.0);
+      this.az -= dx * 0.005; // full 360° drag — no azimuth clamp
+      this.el = clamp(this.el + dy * 0.003, 0.15, 1.45);
       this.downX = e.clientX; this.downY = e.clientY; this.placeCam();
     }
   };
@@ -223,10 +267,14 @@ export class YardScene {
     const secs = now / 1000;
     this.w.pins.forEach((q) => { q.g.position.y = q.y + Math.sin(now / 520 + q.ph) * 0.35; q.g.rotation.y = now / 1400 + q.ph; });
     this.w.workers.forEach((wk) => {
-      const t = wk.t + secs * 0.35, u = (Math.sin(t) + 1) / 2, dir = Math.cos(t) > 0 ? 1 : -1;
-      wk.m.position.set(wk.x, Math.abs(Math.sin(t * 14)) * 0.06, wk.z0 + (wk.z1 - wk.z0) * u);
+      const t = wk.t + secs * 0.35, u = (Math.sin(t) + 1) / 2, dir = Math.cos(t) >= 0 ? 1 : -1;
+      const z = wk.z0 + (wk.z1 - wk.z0) * u;
+      // leg phase is driven by actual travelled distance (not a free-running clock), so the stride
+      // always tracks real motion and never slides backwards relative to the direction of travel
+      const stride = (z - wk.z0) * 2.6;
+      wk.m.position.set(wk.x, Math.abs(Math.sin(stride)) * 0.06, z);
       wk.m.rotation.y = dir > 0 ? 0 : Math.PI;
-      wk.m.userData.l1.rotation.x = Math.sin(t * 14) * 0.6; wk.m.userData.l2.rotation.x = -Math.sin(t * 14) * 0.6;
+      wk.m.userData.l1.rotation.x = Math.sin(stride) * 0.6; wk.m.userData.l2.rotation.x = -Math.sin(stride) * 0.6;
     });
 
     // camera follow, selection ring and label

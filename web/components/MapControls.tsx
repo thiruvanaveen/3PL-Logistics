@@ -1,10 +1,10 @@
 import { Icon } from './IconSprite';
 import type { YardHandle } from './YardCanvas';
 
-export function MapControls({ yard }: { yard: React.RefObject<YardHandle> }) {
+export function MapControls({ yard, stacked }: { yard: React.RefObject<YardHandle>; stacked?: boolean }) {
   const y = () => yard.current;
   return (
-    <div className="card mapctl" role="group" aria-label="Camera">
+    <div className={`card mapctl${stacked ? ' stacked' : ''}`} role="group" aria-label="Camera">
       <button aria-label="Zoom in" onClick={() => y()?.zoomBy(1.2)}><Icon name="plus" /></button>
       <button aria-label="Zoom out" onClick={() => y()?.zoomBy(1 / 1.2)}><Icon name="minus" /></button>
       <div className="sep" />

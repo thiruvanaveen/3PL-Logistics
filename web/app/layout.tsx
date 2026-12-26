@@ -3,7 +3,7 @@ import './globals.css';
 import { IconSprite } from '@/components/IconSprite';
 
 export const metadata: Metadata = {
-  title: 'Stowbay · Warehouse yard control',
+  title: 'Yardflow · Warehouse yard control',
   description: 'Live 3D view of a warehouse yard: trucks, forklifts, docks and shipment tracking.',
 };
 

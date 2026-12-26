@@ -26,7 +26,7 @@ export const SITES = [
 export const BRANDS = [
   { name: 'Northline', col: '#6A42D6' },
   { name: 'Haulco', col: '#1FA38A' },
-  { name: 'Stowline', col: '#2F5BE8' },
+  { name: 'Bayridge', col: '#2F5BE8' },
   { name: 'Cargoly', col: '#E5671E' },
   { name: 'Juniper', col: '#8A3FD0' },
 ];

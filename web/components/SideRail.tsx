@@ -12,7 +12,7 @@ export function SideRail() {
   const t = useRef<ReturnType<typeof setTimeout>>();
   return (
     <>
-      <nav className="card rail" aria-label="Pages">
+      <nav className="sidebar" aria-label="Pages">
         {PAGES.map(([name, icon], i) => (
           <button key={name} title={name} aria-label={name} aria-current={i === 0 ? 'page' : undefined}
             onClick={i === 0 ? undefined : () => { setNote(`${name} is not built yet. Only the Yard view is.`); clearTimeout(t.current); t.current = setTimeout(() => setNote(''), 2600); }}>

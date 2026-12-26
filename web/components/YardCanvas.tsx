@@ -26,7 +26,7 @@ export const YardCanvas = forwardRef<YardHandle, Props>(function YardCanvas({ th
 
   useEffect(() => {
     let s: YardScene;
-    try { s = new YardScene(cv.current!, box.current!); } catch { setFailed(true); return; }
+    try { s = new YardScene(cv.current!, box.current!, siteIndex); } catch { setFailed(true); return; }
     scene.current = s;
     s.onPick = (p) => pickRef.current(p);
     // the label moves every frame, so write it straight to the DOM instead of re-rendering React
@@ -36,7 +36,7 @@ export const YardCanvas = forwardRef<YardHandle, Props>(function YardCanvas({ th
   }, []);
 
   useEffect(() => { scene.current?.setTheme(theme); }, [theme]);
-  useEffect(() => { scene.current?.setSite(SITES[siteIndex].code); }, [siteIndex]);
+  useEffect(() => { scene.current?.setSite(siteIndex, SITES[siteIndex].code); }, [siteIndex]);
   useEffect(() => { scene.current?.setSelectedForklift(selectedForklift); }, [selectedForklift]);
 
   useImperativeHandle(ref, () => ({

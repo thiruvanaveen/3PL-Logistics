@@ -17,7 +17,7 @@ export function KpiRow({ snap }: { snap: Snapshot }) {
         <div className="row"><strong>{snap.trucks.length}</strong>
           <span className={`delta ${snap.served ? 'up' : 'flat'}`}>{snap.served ? `+${snap.served} served` : '±0'}</span></div>
         <div className="sub">{inbound} inbound · {code}</div></div></div>
-      <div className="card kpi"><div className="kpi-ico"><Icon name="clip" /></div><div><small>On-time delivery</small>
+      <div className="card kpi"><div className="kpi-ico"><Icon name="clock" /></div><div><small>On-time delivery</small>
         <div className="row"><strong>{snap.onTime.toFixed(1)}%</strong>
           <span className={`delta ${od >= 0 ? 'up' : 'down'}`}>{(od >= 0 ? '▲ +' : '▼ −') + Math.abs(od).toFixed(1)}%</span></div>
         <div className="sub">last 30 days · {code}</div></div></div>

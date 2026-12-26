@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { Snapshot } from '../../shared/types';
 import { SITES } from '../../shared/constants';
 import { Icon } from './IconSprite';
+import { SpeedControl } from './SpeedControl';
 import { clock } from '@/lib/format';
 
 interface Props {
   snap: Snapshot; theme: 'light' | 'dark'; online: boolean;
-  onTheme: () => void; onSite: (i: number) => void; onSearch: (q: string) => boolean;
+  onTheme: () => void; onSite: (i: number) => void; onSearch: (q: string) => boolean; onSpeed: (s: number) => void;
 }
 
-export function TopBar({ snap, theme, online, onTheme, onSite, onSearch }: Props) {
+export function TopBar({ snap, theme, online, onTheme, onSite, onSearch, onSpeed }: Props) {
   const [open, setOpen] = useState(false);
   const [bad, setBad] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -32,7 +33,7 @@ export function TopBar({ snap, theme, online, onTheme, onSite, onSearch }: Props
 
   return (
     <header className="topbar">
-      <div className="logo"><div className="logo-mark"><Icon name="box" size={20} /></div>Stowbay</div>
+      <div className="logo"><div className="logo-mark"><Icon name="box" size={20} /></div>Yardflow</div>
       <div className="top-mid">
         <label className={`search${bad ? ' bad' : ''}`}>
           <Icon name="search" />
@@ -50,19 +51,23 @@ export function TopBar({ snap, theme, online, onTheme, onSite, onSearch }: Props
             {SITES.map((s, i) => (
               <button key={s.code} role="menuitemradio" aria-checked={i === snap.siteIndex} onClick={() => { onSite(i); setOpen(false); }}>
                 <span className="code">{s.code}</span>
-                <span><b style={{ display: 'block', fontSize: 14 }}>{s.name}</b><span style={{ fontSize: 11, color: 'var(--muted)' }}>{s.city} · {s.fill}% full</span></span>
+                <span><b style={{ display: 'block', fontSize: 14 }}>{s.name}</b>
+                  <span className="site-meta2" style={{ fontSize: 11, color: 'var(--muted)' }}>{s.city} · {s.fill}% full · 3 docks</span>
+                </span>
+                {i === snap.siteIndex && <Icon name="check" size={16} className="check" />}
               </button>
             ))}
           </div>
         </div>
       </div>
       <div className="top-right">
+        <SpeedControl speed={snap.speed} onSpeed={onSpeed} />
         <div className="live" style={paused || !online ? { background: 'var(--warning-bg)', color: 'var(--warning)' } : undefined}>
           <span className="dot" /><span>{!online ? 'Connecting… ' : paused ? 'Paused ' : 'Live '}{clock(now)}</span>
         </div>
         <button className="round" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={onTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         <button className="round" aria-label="Notifications"><Icon name="bell" /><i className="unread" /></button>
-        <div className="profile"><div className="avatar" /><div><b>Code XR</b><span>Operations Manager</span></div></div>
+        <div className="profile"><div className="avatar" /><div><b>Code XR</b><span>Operations Manager</span></div><Icon name="chev" size={16} style={{ color: 'var(--muted)' }} /></div>
       </div>
     </header>
   );
