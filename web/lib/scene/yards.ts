@@ -22,7 +22,7 @@ const BRAND_ACCENT = 0xF07A1A, BRAND_ACCENT_DARK = 0xC25A0A;
 
 export const YARD_THEMES: YardTheme[] = [
   { // WH-01 Millbrook Hub — largest building, with the secondary wing annex, dense tree cover, rack
-    // visible, tight/close camera framing (matches the close-up reference screenshot)
+    // visible, tight/close camera framing (close-up view)
     accent: BRAND_ACCENT, accentDark: BRAND_ACCENT_DARK,
     buildingW: 34, hasWing: true, camMargin: 2.2, // bounding box includes the left section, so a smaller margin
     containers: [
@@ -56,7 +56,7 @@ export const YARD_THEMES: YardTheme[] = [
     ],
   },
   { // WH-03 Harbor Point — smallest single-gable building, no wing annex, two stacked port containers,
-    // open yard, most distant framing (matches the wide/zoomed-out reference screenshot)
+    // open yard, most distant framing (wide view)
     accent: BRAND_ACCENT, accentDark: BRAND_ACCENT_DARK,
     buildingW: 24, hasWing: false, camMargin: 4.0,
     containers: [

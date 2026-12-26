@@ -44,7 +44,7 @@ For production: `npm run build`, then `npm start --prefix server` and `npm start
   refreshed about 4 times a second for the panels.
 - `web/lib/scene/YardScene.ts` interpolates between snapshots so motion stays smooth at 60 fps, poses vehicles, doors, boom
   and pallets, and handles the camera and picking. `world.ts`, `models.ts`, `materials.ts` and `primitives.ts` hold the
-  static geometry and are plain ports of the original prototype (marked `@ts-nocheck`).
+  static geometry and are written in a compact untyped style (marked `@ts-nocheck`).
 - `web/components/*` are the panels: top bar, KPIs, shipment tracker, docks / forklifts / trucks tabs, forklift panel, speed control.
 
 ## Next steps worth doing

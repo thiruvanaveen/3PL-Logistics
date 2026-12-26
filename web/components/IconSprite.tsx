@@ -1,6 +1,7 @@
 // SVG symbols used across the UI via <Icon name="..." />
 const SPRITE = `<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
-  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M6 3v3a6 6 0 0 0 6 6a6 6 0 0 0 6-6V3M12 12v9M8.5 17.5L12 21l3.5-3.5"/></symbol>
+  <symbol id="i-box"viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
   <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l3 3v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
   <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h6"/></symbol>
   <symbol id="i-fork" viewBox="0 0 24 24"><path d="M4 5v11h8M12 16V9h3l2 4v3h-5"/><circle cx="7" cy="18" r="2"/><circle cx="16" cy="18" r="2"/><path d="M19 3v14h2"/></symbol>

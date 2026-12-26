@@ -1,10 +1,11 @@
-// @ts-nocheck  (static yard geometry, ported from the prototype)
+// @ts-nocheck  (static yard geometry)
 import * as THREE from 'three';
 import { mk } from './materials';
 import { bx, cyl, flat, canvasTex, fontStack } from './primitives';
 import { makeCrate, crateMats, makeWorker } from './models';
 import { DOCK_X, R, DZ, ZL, ZF, ZC, WALL, XS, RW, CW, BZ0, BZ1, BX } from '../../../shared/constants';
 import { YARD_THEMES } from './yards';
+import { buildCity } from './city';
 
 export interface World {
   world: THREE.Group;
@@ -12,8 +13,12 @@ export interface World {
   doors: { grp: THREE.Group; lamp: THREE.Mesh }[];
   boom: { pv: THREE.Group | null };
   pins: { g: THREE.Group; y: number; ph: number }[];
-  workers: { m: THREE.Group; x: number; z0: number; z1: number; t: number }[];
+  /** Walkers pace between z0 and z1 along z at fixed x; with ax:'x' they pace along x at fixed z (stored in x). */
+  workers: { m: THREE.Group; x: number; z0: number; z1: number; t: number; ax?: 'x' }[];
+  crowd: { m: THREE.Group; ry: number; ph: number }[];
   roofDraw: (code: string) => void;
+  /** Per-frame animation for the cosmetic city (LED screens, avenue traffic, pedestrians). */
+  tick: (now: number) => void;
 }
 
 export function buildWorld(scene: THREE.Scene, siteIndex = 0): World {
@@ -81,15 +86,16 @@ function gable(x){
   var g=new THREE.Mesh(new THREE.ShapeGeometry(sh),mk('roofDark'));g.material.side=THREE.DoubleSide;g.rotation.y=Math.PI/2;g.position.set(x,6.5,0);wh.add(g);
 }
 gable(half+0.1);gable(-half-0.1);
-// roof logo: circular badge with a small box icon over the site code (label follows the selected site)
+// roof logo: circular badge with the Yardflow mark over the site code (label follows the selected site)
 var roofTex=canvasTex(400,400,function(){});
 function roofDraw(code){
   var c=roofTex.image,g=c.getContext('2d');g.clearRect(0,0,400,400);
   g.fillStyle='#ffffff';g.beginPath();g.arc(200,200,180,0,Math.PI*2);g.fill();
-  g.fillStyle='#C25A0A';
-  g.beginPath();g.moveTo(200,110);g.lineTo(240,132);g.lineTo(240,176);g.lineTo(200,198);g.lineTo(160,176);g.lineTo(160,132);g.closePath();g.fill();
-  g.strokeStyle='#ffffff';g.lineWidth=4;
-  g.beginPath();g.moveTo(160,132);g.lineTo(200,154);g.lineTo(240,132);g.moveTo(200,154);g.lineTo(200,198);g.stroke();
+  // Yardflow mark: orange tile with two lanes merging into one arrow (same as the app logo)
+  g.fillStyle='#F07A1A';g.beginPath();g.roundRect?g.roundRect(150,96,100,100,22):g.rect(150,96,100,100);g.fill();
+  g.save();g.translate(160,106);g.scale(80/24,80/24);
+  g.strokeStyle='#ffffff';g.lineWidth=2.4;g.lineCap='round';g.lineJoin='round';
+  g.stroke(new Path2D('M6 3v3a6 6 0 0 0 6 6a6 6 0 0 0 6-6V3M12 12v9M8.5 17.5L12 21l3.5-3.5'));g.restore();
   g.fillStyle='#C25A0A';g.font=fontStack(700,54);g.textAlign='center';g.textBaseline='middle';g.fillText(code,200,260);
   roofTex.needsUpdate=true;
 }
@@ -104,7 +110,7 @@ roofDraw('WH-01');
 })();
 // blue corner posts on the dock building
 [[half,7],[-half,7],[half,-7],[-half,-7]].forEach(function(p){bx(wh,0.45,6.5,0.45,'roof',p[0],3.25,p[1]);});
-// taller blue section attached at the left end, ridge running front-to-back (Millbrook Hub reference)
+// taller blue section attached at the left end, ridge running front-to-back (WH-01 Millbrook Hub layout)
 if(theme.hasWing){
   var LW=14,LD=16,LH=7.5,RISE=3,cx=-half-LW/2,cz=WALL-LD/2,front=WALL;
   bx(wh,LW,LH,LD,'roof',cx,LH/2,cz);
@@ -204,6 +210,60 @@ var workers=[];
   var m=makeWorker();world.add(m);workers.push({m:m,x:w.x,z0:w.z0,z1:w.z1,t:w.ph});
 });
 
+// ---------- neighbourhood: houses around the yard (layout and colours vary per site) ----------
+var seed=(siteIndex||0)*977+13;function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
+var WALLS=['houseA','houseB','houseC','houseD'],TILES=['tileA','tileB','tileC'];
+function house(x,z,ry){
+  var g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;world.add(g);
+  var W=5+rnd()*2.2,D=4.6+rnd()*1.2,H=2.8+(rnd()<0.3?2.6:0),rise=1.6,ov=0.45;
+  var wall=WALLS[Math.floor(rnd()*WALLS.length)],tile=TILES[Math.floor(rnd()*TILES.length)];
+  bx(g,W,H,D,wall,0,H/2,0);
+  // pitched roof: two sloped slabs with gable triangles at each end
+  var run=D/2+ov,len=Math.sqrt(run*run+rise*rise),ang=Math.atan2(rise,run);
+  [1,-1].forEach(function(s){var r=bx(g,W+ov*2,0.18,len,tile,0,H+rise/2,s*run/2);r.rotation.x=s*ang;});
+  var sh=new THREE.Shape();sh.moveTo(-D/2,0);sh.lineTo(D/2,0);sh.lineTo(0,rise);sh.lineTo(-D/2,0);
+  var gm=mk(wall);gm.side=THREE.DoubleSide;
+  [1,-1].forEach(function(s){var t=new THREE.Mesh(new THREE.ShapeGeometry(sh),gm);t.rotation.y=Math.PI/2;t.position.set(s*W/2,H,0);g.add(t);});
+  // front: door, windows, step; chimney on some houses
+  bx(g,0.95,1.9,0.08,'doorDark',-W*0.22,0.95,D/2+0.04,true);
+  bx(g,1.3,0.12,0.6,'apron',-W*0.22,0.06,D/2+0.3,true);
+  bx(g,1.1,0.85,0.06,'glass',W*0.2,1.75,D/2+0.03,true);
+  if(H>4)[-W*0.22,W*0.2].forEach(function(wx){bx(g,1.0,0.8,0.06,'glass',wx,H-1.1,D/2+0.03,true);});
+  [1,-1].forEach(function(s){bx(g,0.06,0.8,1.0,'glass',s*(W/2+0.03),1.75,0,true);});
+  if(rnd()<0.6)bx(g,0.55,1.3,0.55,'tileC',W*0.28,H+rise*0.7,-D*0.15,true);
+  // small front lawn
+  flat(g,W+1.4,2.6,'grass',0,0.015,D/2+1.3);
+}
+// across the main street (two rows facing the road), behind the warehouse, and beyond both cross streets
+var HOUSES=[];
+[-18,-8,2,12].forEach(function(x){HOUSES.push([x,43,Math.PI]);});
+[-13,-3,7,17,27].forEach(function(x){HOUSES.push([x,55,Math.PI]);});
+[-30,-19,-8,8,19,30].forEach(function(x){HOUSES.push([x,-31,0]);});
+[-14,-3,8].forEach(function(z){HOUSES.push([64,z,-Math.PI/2]);HOUSES.push([75,z+3,-Math.PI/2]);});
+[-12,-1].forEach(function(z){HOUSES.push([-60,z,Math.PI/2]);HOUSES.push([-71,z+4,Math.PI/2]);});
+HOUSES.forEach(function(h){if(rnd()<0.85)house(h[0]+(rnd()-0.5)*1.5,h[1],h[2]);});
+
+// ---------- people: standing groups plus pedestrians on the sidewalks ----------
+var SHIRTS=['orange','carA','shirtA','shirtB','shirtC','carC','wallShade'];
+function shirt(){return SHIRTS[Math.floor(rnd()*SHIRTS.length)];}
+var crowd=[];
+function group(cx,cz,n,r){
+  for(var i=0;i<n;i++){
+    var a=i/n*Math.PI*2+rnd()*0.6,d=r*(0.45+rnd()*0.55);
+    var m=makeWorker(shirt());var px=cx+Math.cos(a)*d,pz=cz+Math.sin(a)*d;
+    m.position.set(px,0,pz);m.rotation.y=Math.atan2(cx-px,cz-pz);m.scale.setScalar(0.92+rnd()*0.16);world.add(m);
+    crowd.push({m:m,ry:m.rotation.y,ph:rnd()*6.28});
+  }
+}
+group(-3,37.6,9,2.0);           // gathering on the far sidewalk
+group(20,37.6,6,1.7);
+group(-13,-11.5,7,2.0);          // staff break area behind the warehouse
+group(36,40,5,1.6);
+// pedestrians walking along the far sidewalk (x axis) and the house rows
+[{a:-36,b:40,z:36.4},{a:40,b:-30,z:37.6},{a:-30,b:32,z:36.9},{a:30,b:-34,z:49},{a:-28,b:36,z:49.8}].forEach(function(p,i){
+  var m=makeWorker(shirt());world.add(m);workers.push({m:m,ax:'x',x:p.z,z0:p.a,z1:p.b,t:i*1.3+rnd()});
+});
+
 var boom={pv:null,open:0};
 (function(){
   var g=new THREE.Group();g.position.set(BX,0,ZL-4.2);world.add(g);
@@ -233,5 +293,6 @@ function addPin(x,z,y,ph){
 }
 addPin(stageX,stageZ,2.6,0);addPin(22,2.5,2.6,1.7);if(theme.showRack)addPin(rackX+3,rackZ+1,6.4,3.1);
 
-  return { world, wh, doors, boom, pins, workers, roofDraw };
+  var city = buildCity(world, siteIndex);
+  return { world, wh, doors, boom, pins, workers, crowd, roofDraw, tick: city.tick };
 }

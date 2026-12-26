@@ -33,7 +33,7 @@ export function TopBar({ snap, theme, online, onTheme, onSite, onSearch, onSpeed
 
   return (
     <header className="topbar">
-      <div className="logo"><div className="logo-mark"><Icon name="box" size={20} /></div>Yardflow</div>
+      <div className="logo"><div className="logo-mark"><Icon name="logo" size={20} /></div>Yardflow</div>
       <div className="top-mid">
         <label className={`search${bad ? ' bad' : ''}`}>
           <Icon name="search" />
@@ -67,7 +67,7 @@ export function TopBar({ snap, theme, online, onTheme, onSite, onSearch, onSpeed
         </div>
         <button className="round" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={onTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         <button className="round" aria-label="Notifications"><Icon name="bell" /><i className="unread" /></button>
-        <div className="profile"><div className="avatar" /><div><b>Code XR</b><span>Operations Manager</span></div><Icon name="chev" size={16} style={{ color: 'var(--muted)' }} /></div>
+        <div className="profile"><div className="avatar" /><div><b>Jordan Ellis</b><span>Operations Manager</span></div><Icon name="chev" size={16} style={{ color: 'var(--muted)' }} /></div>
       </div>
     </header>
   );

@@ -1,4 +1,4 @@
-// @ts-nocheck  (vehicle and prop models, ported from the prototype)
+// @ts-nocheck  (vehicle and prop models)
 import * as THREE from 'three';
 import { mk } from './materials';
 import { bx, canvasTex, fontStack } from './primitives';
@@ -69,9 +69,9 @@ export function makeForklift(){
 }
 
 /* ---------- workers ---------- */
-export function makeWorker(){
+export function makeWorker(shirt){
   var g=new THREE.Group();
-  bx(g,0.5,0.9,0.35,'orange',0,1.0,0);
+  bx(g,0.5,0.9,0.35,shirt||'orange',0,1.0,0);
   var h=new THREE.Mesh(new THREE.SphereGeometry(0.2,10,10),mk('skin'));h.position.y=1.65;h.castShadow=true;g.add(h);
   var l1=bx(g,0.18,0.6,0.2,'tire',0,0.3,0.1,true),l2=bx(g,0.18,0.6,0.2,'tire',0,0.3,-0.1,true);
   g.userData={l1:l1,l2:l2};return g;

@@ -272,9 +272,21 @@ export class YardScene {
       // leg phase is driven by actual travelled distance (not a free-running clock), so the stride
       // always tracks real motion and never slides backwards relative to the direction of travel
       const stride = (z - wk.z0) * 2.6;
-      wk.m.position.set(wk.x, Math.abs(Math.sin(stride)) * 0.06, z);
-      wk.m.rotation.y = dir > 0 ? 0 : Math.PI;
+      const bob = Math.abs(Math.sin(stride)) * 0.06;
+      if (wk.ax === 'x') {
+        wk.m.position.set(z, bob, wk.x);
+        wk.m.rotation.y = (wk.z1 > wk.z0) === (dir > 0) ? Math.PI / 2 : -Math.PI / 2;
+      } else {
+        wk.m.position.set(wk.x, bob, z);
+        wk.m.rotation.y = dir > 0 ? 0 : Math.PI;
+      }
       wk.m.userData.l1.rotation.x = Math.sin(stride) * 0.6; wk.m.userData.l2.rotation.x = -Math.sin(stride) * 0.6;
+    });
+    this.w.tick(now);
+    // standing crowds: small idle sway and head-turn so groups look alive without walking
+    this.w.crowd.forEach((p) => {
+      p.m.rotation.y = p.ry + Math.sin(secs * 0.6 + p.ph) * 0.35;
+      p.m.position.y = Math.max(0, Math.sin(secs * 1.3 + p.ph)) * 0.03;
     });
 
     // camera follow, selection ring and label
