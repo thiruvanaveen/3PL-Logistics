@@ -51,3 +51,16 @@ For production: `npm run build`, then `npm start --prefix server` and `npm start
 
 The side-rail pages other than Yard (Inventory, Shipments, Dock plan...) are placeholders. The server keeps state in memory, so
 a restart resets the yard; swap `Sim` state for a database when you need history.
+
+## Deployment
+
+The website and the API deploy separately.
+
+**API on Render** (`render.yaml`): in Render choose *New > Blueprint*, pick this repo and branch, and set
+`CORS_ORIGIN` to the Vercel site address (comma separated; `*` matches preview URLs, e.g.
+`https://yardflow.vercel.app,https://yardflow-*.vercel.app`). The API keeps running the simulation in memory,
+so it needs an always-on instance; the SQLite database lives on the persistent disk at `/var/data`.
+
+**Website on Vercel**: import the repo, set *Root Directory* to `web` (framework: Next.js), and add the
+environment variable `NEXT_PUBLIC_API_URL` = the Render API address (for example
+`https://yardflow-api.onrender.com`, no trailing slash). Redeploy after changing it.

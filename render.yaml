@@ -1,0 +1,26 @@
+# Render Blueprint for the Yardflow API (Express + live simulation + SQLite).
+# In Render: New > Blueprint > pick this repo and branch. The website is deployed separately on Vercel.
+services:
+  - type: web
+    name: yardflow-api
+    runtime: node
+    # The API imports ../shared, so it builds from the repo root and works inside server/.
+    buildCommand: cd server && npm ci --include=dev
+    startCommand: cd server && npm start
+    healthCheckPath: /api/health
+    # A persistent disk (needed so shipments survive restarts and deploys) requires a paid instance.
+    # On the free plan, remove the `disk` block and DB_PATH: the API still works but the database resets on each deploy.
+    plan: starter
+    disk:
+      name: yardflow-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_PATH
+        value: /var/data/yardflow.db
+      # The Vercel site address(es), comma separated. `*` matches preview deployments,
+      # e.g. https://yardflow.vercel.app,https://yardflow-*.vercel.app
+      - key: CORS_ORIGIN
+        sync: false

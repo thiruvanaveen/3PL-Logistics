@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { TopBar } from '@/components/TopBar';
 import { KpiRow } from '@/components/KpiRow';
 import { SideRail } from '@/components/SideRail';
@@ -10,17 +10,16 @@ import { DocksPanel } from '@/components/DocksPanel';
 import { YardCanvas, type YardHandle } from '@/components/YardCanvas';
 import { useYardStream } from '@/lib/useYardStream';
 import { api } from '@/lib/api';
+import { useTheme } from '@/lib/useTheme';
 import type { Snapshot } from '../../shared/types';
 
 export default function YardPage() {
   const yard = useRef<YardHandle>(null);
   const { snap, online } = useYardStream(useCallback((s: Snapshot) => yard.current?.push(s), []));
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const { theme, toggle: toggleTheme } = useTheme();
   const [truckId, setTruckId] = useState<string | null>(null);
   const [fl, setFl] = useState<number | null>(null);
   const [following, setFollowing] = useState(false);
-
-  useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
 
   const openForklift = (i: number | null) => {
     setFl(i); setFollowing(false); yard.current?.follow(null);
@@ -41,7 +40,7 @@ export default function YardPage() {
     <div className="app">
       {snap && (
         <TopBar snap={snap} theme={theme} online={online}
-          onTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onTheme={toggleTheme}
           onSite={(i) => api.setSite(i)} onSearch={search} onSpeed={(s) => api.setSpeed(s)} />
       )}
       {!snap && <header className="topbar"><div className="logo">Yardflow</div><div className="top-right"><div className="live" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><span className="dot" /><span>{online ? 'Loading…' : 'Connecting to the API…'}</span></div></div></header>}

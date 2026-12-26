@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { Sim } from './sim';
 import { SITES } from '../../shared/constants';
+import { shipments } from './shipments';
 
 const PORT = Number(process.env.PORT || 4000);
 const ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:3000';
@@ -19,12 +20,16 @@ setInterval(() => {
 }, 25);
 
 const app = express();
-app.use(cors({ origin: ORIGIN.split(',') }));
+// CORS_ORIGIN is a comma-separated list; `*` inside an entry matches any characters (for Vercel preview URLs).
+const ORIGINS = ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  .map((o) => (o.includes('*') ? new RegExp('^' + o.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$') : o));
+app.use(cors({ origin: ORIGINS }));
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, time: sim.time, trucks: sim.trucks.length }));
 app.get('/api/sites', (_req, res) => res.json(SITES));
-app.get('/api/snapshot', (_req, res) => res.json(sim.snapshot()));
+app.use('/api/shipments', shipments); // stored in SQLite (server/yardflow.db)
+app.get('/api/snapshot',(_req, res) => res.json(sim.snapshot()));
 
 // Live state: one Server-Sent Events stream at 10 Hz. The client interpolates between messages.
 app.get('/api/stream', (req, res) => {
