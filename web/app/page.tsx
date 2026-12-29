@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useRef, useState } from 'react';
-import { TopBar } from '@/components/TopBar';
+import { TopBar, SiteMenu } from '@/components/TopBar';
 import { KpiRow } from '@/components/KpiRow';
 import { SideRail } from '@/components/SideRail';
 import { MapControls } from '@/components/MapControls';
@@ -40,9 +40,9 @@ export default function YardPage() {
   return (
     <div className="app">
       {snap && (
-        <TopBar snap={snap} theme={theme} online={online}
-          onTheme={toggleTheme}
-          onSite={(i) => api.setSite(i)} onSearch={search} onSpeed={(s) => api.setSpeed(s)} />
+        <TopBar theme={theme} online={online} speed={snap.speed} placeholder="Search trucks, forklifts, pallets, shipments..."
+          site={<SiteMenu snap={snap} onSite={(i) => api.setSite(i)} />}
+          onTheme={toggleTheme} onSearch={search} onSpeed={(s) => api.setSpeed(s)} />
       )}
       {!snap && <header className="topbar"><div className="logo"><div className="logo-mark"><Icon name="logo" size={20} /></div>Yardflow</div><div className="top-right"><div className="live" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><span className="dot" /><span>{online ? 'Loading…' : 'Connecting to the API…'}</span></div></div></header>}
 

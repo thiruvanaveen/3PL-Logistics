@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mk } from './materials';
 
-export function bx(p,w,h,d,key,x,y,z,noShadow){
+export function bx(p,w,h,d,key,x,y,z,noShadow=false){
   var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),typeof key==='string'?mk(key):key);
   m.position.set(x,y,z);if(!noShadow){m.castShadow=true;}m.receiveShadow=true;p.add(m);return m;
 }

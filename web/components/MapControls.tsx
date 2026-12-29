@@ -1,7 +1,8 @@
 import { Icon } from './IconSprite';
-import type { YardHandle } from './YardCanvas';
+/** The camera part of YardHandle / WarehouseHandle, so both 3D screens share these buttons. */
+interface CameraHandle { zoomBy(f: number): void; rotateBy(d: number): void; reset(): void }
 
-export function MapControls({ yard, stacked }: { yard: React.RefObject<YardHandle>; stacked?: boolean }) {
+export function MapControls({ yard, stacked }: { yard: React.RefObject<CameraHandle | null>; stacked?: boolean }) {
   const y = () => yard.current;
   return (
     <div className={`card mapctl${stacked ? ' stacked' : ''}`} role="group" aria-label="Camera">

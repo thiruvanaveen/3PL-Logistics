@@ -1,19 +1,19 @@
 // Warehouse interior: floor plan shared by the server simulation and the 3D scene, plus the streamed JSON.
 // World units are metres, same scale as the yard (a forklift is about 2.6 long).
 //
-//   north wall (z = -26): receiving doors (west) and shipping doors (east)
+//   north wall (z = -26): receiving doors; east wall (x = 42): shipping docks S1 / S2 with trucks outside
 //   Receiving  x -62..-12, z -25..-13   pallets arrive at three doors, one forklift per door
 //   Cross aisle            z ~ -10.8    the only way between Receiving and the rack aisles
 //   Storage    x -62..-10, z  -9..13    six aisles of tall pallet racks (6 levels); forklifts drive only along aisles
 //   Pick       x  -6..14,  z  -9..13    carton shelving; pickers walk the aisles with carts
 //   Pack       x  16..38,  z   2..12    two packing tables, a feeder and a conveyor running north
-//   Shipping   x  14..40,  z -25..-13   boxes are stacked on pallets that leave through the shipping doors
+//   Shipping   x  14..40,  z -25..-13   boxes are stacked on pallets; forklift FL-04 loads them into the trucks
+//   Outside    x  42..80                trucks arrive on the road at x = 60, back up to a dock, leave on the road at x = 74
 
 export const WH = {
   floor: { x0: -64, x1: 42, z0: -26, z1: 26 },
   wallH: 10,
   recvDoors: [-48, -36, -24],
-  shipDoors: [20, 32],
   zones: [
     { key: 'zoneRecv', name: 'RECEIVING', x0: -62, x1: -12, z0: -25, z1: -13.6 },
     { key: 'zoneStore', name: 'STORAGE', x0: -62, x1: -9, z0: -9.5, z1: 13.5 },
@@ -46,7 +46,11 @@ export const WH = {
   stations: [{ x: 21, z: 7.6 }, { x: 31, z: 7.6 }],
   tableW: 3.2, tableD: 1.4, tableH: 0.9,
   conveyorX: 26, feederZ: 7.6, conveyorEndZ: -14.5,
-  shipLanes: [{ x: 23.2, z: -17.6, door: 20 }, { x: 28.8, z: -17.6, door: 32 }],
+  // shipping: outbound pallets east of the conveyor end, one lane per dock; FL-04 picks them up from the east side
+  shipDocks: [-22, -17],                    // z of dock doors S1 and S2 in the east wall
+  shipLanes: [{ x: 28.6, z: -22, dock: 0 }, { x: 28.6, z: -17, dock: 1 }],
+  shipForkHome: { x: 35, z: -11 },
+  truck: { dockX: 48.9, inX: 60, outX: 74, spawnZ: -80, turnR: 6, cap: 4, bedY: 1.1 },
 } as const;
 
 /** Rack slot index: aisle a (0..2), side s (0 = west face, 1 = east face), bay b, level l. */
@@ -65,6 +69,7 @@ export type AgentKind = 'forklift' | 'picker' | 'packer';
 export interface WhAgentDTO {
   id: string; kind: AgentKind; i: number; name: string; operator: string;
   x: number; z: number; a: number; v: number;
+  ca: number;               // pickers: heading of the cart pushed in front (it only turns while walking)
   forkY: number;            // forklifts: fork height
   carrying: string | null;  // what it holds, e.g. "1 pallet · SKU-1004" or "3 cartons"
   cart: number;             // pickers: cartons in the cart (drawn on the cart)
@@ -88,6 +93,14 @@ export interface WhMoveDTO { id: number; t: number; type: MoveType; sku: string;
 export interface WhBoxDTO { id: string; x: number; y: number; z: number; s: number; orderId: string }
 export interface WhPalletDTO { id: string; x: number; z: number; boxes: number; s: number; sku?: string; kind: 'inbound' | 'outbound' }
 export interface WhStationDTO { i: number; totes: number; packing: string | null; prog: number }
+export type WhTruckState = 'Arriving' | 'Docked' | 'Loading' | 'Leaving';
+export interface WhTruckDTO {
+  id: string; brand: string; color: string;
+  x: number; z: number; a: number; v: number;
+  dock: number;             // 0 = S1, 1 = S2
+  loaded: number; cap: number;
+  state: WhTruckState;
+}
 export interface WhKpiDTO { open: number; unitsToday: number; pph: number; accuracy: number; shippedToday: number }
 
 export interface WhSnapshot {
@@ -100,4 +113,5 @@ export interface WhSnapshot {
   pallets: WhPalletDTO[];   // inbound pallets on the floor and outbound pallets at Shipping
   boxes: WhBoxDTO[];        // boxes on the packing tables and conveyor
   stations: WhStationDTO[];
+  trucks: WhTruckDTO[];     // trucks outside the shipping docks
 }

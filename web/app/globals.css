@@ -398,3 +398,66 @@ a.logo{color:inherit;text-decoration:none}
   .sidebar{padding-left:env(safe-area-inset-left)}
   .page{padding:12px 16px 20px}
 }
+
+/* ---------- Warehouse inside: view switch, movement feed, order lines, 3D pop-up ---------- */
+.mode-switch{display:flex;gap:2px;padding:3px;border:1px solid var(--border);border-radius:12px;background:var(--surface);flex:none}
+.mode-switch a{text-decoration:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.mode-switch a:hover{background:var(--surface-alt);color:var(--text)}
+.mode-switch a[aria-current="page"]{background:var(--primary-bg);color:var(--primary)}
+.docks .rows{overscroll-behavior:contain}
+@media (min-width:601px){ .docks .rows{max-height:232px;overflow-y:auto} }
+.tabs .livedot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--success);margin-left:6px;vertical-align:middle;animation:livepulse 1.6s infinite}
+@keyframes livepulse{50%{opacity:.25}}
+.mrow{display:grid;grid-template-columns:58px 74px minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr);align-items:center;gap:8px;padding:5px 6px;border-radius:8px;font-size:11.5px;animation:mrowin .45s ease-out}
+.mrow:first-child{background:var(--surface-alt)}
+.mrow .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.mrow .sku b{font-weight:600}
+.mrow .ft,.mrow .op,.mrow .sku{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .ft{color:var(--text)}.mrow .op{color:var(--muted);text-align:right}
+@keyframes mrowin{from{opacity:0;transform:translateY(-4px)}}
+.mchip{display:inline-block;text-align:center;padding:2px 6px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:.02em}
+.m-receive{background:#E3ECFF;color:#2F5BE8}.m-putaway{background:#EDE5FF;color:#6A42D6}.m-replen{background:#FFF1CF;color:#A87A00}
+.m-pick{background:var(--primary-bg);color:var(--primary)}.m-pack{background:#FBE3F1;color:#B8327E}.m-ship{background:var(--success-bg);color:var(--success)}
+[data-theme="dark"] .m-receive{background:#1D2A4D;color:#8FA9FF}[data-theme="dark"] .m-putaway{background:#2A2147;color:#B9A2FF}
+[data-theme="dark"] .m-replen{background:#3A3112;color:#F5C542}[data-theme="dark"] .m-pack{background:#3A1A2D;color:#FF8AC8}
+.olines{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:var(--surface-alt)}
+.olines .kv span small{display:block;font-size:10.5px}
+.modal-back{position:fixed;inset:0;z-index:60;background:rgba(20,12,4,.45);display:grid;place-items:center;padding:24px}
+.modal{width:min(1180px,100%);height:min(760px,100%);display:flex;flex-direction:column;padding:14px;gap:10px}
+.modal-head{display:flex;align-items:center;gap:12px}
+.modal-head .t{flex:1;min-width:0}
+.modal-head h2{margin:0;font-size:16px}.modal-head p{margin:2px 0 0;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal-head .btn{flex:none;padding:7px 12px;border-radius:10px}
+.modal-stage{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:var(--ground)}
+.modal-stage .mapctl{top:10px;right:10px}
+.modal-sel{position:absolute;left:10px;top:10px;padding:10px 12px;font-size:12px;line-height:1.7;max-width:300px;z-index:5}
+.modal-feed{display:flex;flex-direction:column;gap:2px}
+@media (max-width:1180px){ .mode-switch a span{display:none} .mode-switch a{padding:6px 8px} }
+@media (max-width:900px){ .mrow{grid-template-columns:52px 66px minmax(0,1fr) minmax(0,1.2fr)} .mrow .op{display:none} }
+@media (max-width:600px){
+  .mode-switch{display:none}
+  .mrow{grid-template-columns:62px minmax(0,1fr) minmax(0,1.2fr);font-size:11px} .mrow .t{display:none}
+  .modal-back{padding:0}.modal{height:100%;border-radius:0;padding:10px}
+  .modal-head .btn span{display:none}.modal-feed{display:none}
+}
+/* warehouse list card: collapse to its header so the 3D view is clear */
+.wh-list .dk-head{flex-wrap:nowrap}
+.wh-list .tabs{min-width:0;overflow-x:auto;scrollbar-width:none}
+.wh-list .tabs button{white-space:nowrap}
+.collapse-btn{margin-left:auto;flex:none}
+.collapse-btn .ico{transition:transform .2s}
+.wh-list.collapsed .collapse-btn .ico{transform:rotate(180deg)}
+.wh-list.collapsed .rows{display:none}
+.wh-list.collapsed{gap:0}
+.frow .n small{display:block;max-width:250px;white-space:normal;line-height:1.25;margin-top:2px}
+/* desktop: the warehouse list card sits at the top right beside the camera buttons; the detail card moves to the bottom right */
+@media (min-width:1181px){
+  .wh-stage .wh-list{top:14px;bottom:auto;right:80px;width:clamp(320px,calc(100% - 820px),440px)}
+  .wh-stage .fl-panel{top:auto;bottom:20px;right:20px;max-height:calc(100% - 340px);overflow:auto}
+}
+/* warehouse list card: 4 rows visible, the rest scroll inside the card */
+.wh-list .rows{max-height:168px;overflow-y:auto}
+.wh-list .rows-moves{max-height:126px}
+.wh-list .rows-forks{max-height:none}
+@media (min-width:601px){ .wh-list .rows{max-height:168px} .wh-list .rows-moves{max-height:126px} .wh-list .rows-forks{max-height:none} }
+a.btn{text-decoration:none;color:inherit}a.btn.primary{color:var(--on-primary)}

@@ -6,7 +6,9 @@ import {
   WH, rackIndex, RACK_SLOTS, bayZ, pickZ,
   type OrderStatus, type MoveType, type AgentKind,
   type WhSnapshot, type WhAgentDTO, type WhOrderDTO, type WhMoveDTO, type WhBoxDTO, type WhPalletDTO,
+  type WhTruckDTO, type WhTruckState,
 } from '../../shared/wh';
+import { BRANDS } from '../../shared/constants';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -111,7 +113,8 @@ export function rackSlot(idx: number) {
   const L = WH.levels.length, l = idx % L, b = Math.floor(idx / L) % WH.bays, as = Math.floor(idx / (L * WH.bays));
   return { a: as >> 1, s: as & 1, b, l };
 }
-const EXTERNAL = new Set(['SUPPLIER', 'CARRIER']);
+/** Locations outside the building (no stock row): suppliers, carriers and the trucks at the shipping docks. */
+const isExternal = (loc: string) => loc === 'SUPPLIER' || loc === 'CARRIER' || loc.startsWith('TRK-');
 
 /* ---------------------------------------------------------------- agents */
 interface Step {
@@ -246,7 +249,7 @@ export class Agent {
   dto(): WhAgentDTO {
     return {
       id: this.id, kind: this.kind, i: this.i, name: this.name, operator: this.operator,
-      x: this.x, z: this.z, a: this.a, v: this.v, forkY: this.forkY,
+      x: this.x, z: this.z, a: this.a, ca: this.ca, v: this.v, forkY: this.forkY,
       carrying: this.kind === 'picker' ? (this.cart ? `${this.cart} carton${this.cart > 1 ? 's' : ''}` : null) : this.carrying, cart: this.cart, holding: this.holding,
       status: this.status, task: this.task, battery: this.battery, moves: this.moves,
       paused: this.paused, charging: this.charging, orderId: this.order?.id ?? null,
@@ -283,12 +286,19 @@ export class Order {
 }
 
 interface Box { id: string; order: Order; pts: [number, number][]; d: number; len: number; s: number }
-interface OutPallet { id: string; lane: number; boxes: number; orders: Order[]; firstAt: number; leaving: boolean; x: number; z: number; s: number }
+// ready: full (or waited long enough) and waiting for FL-04; taken: FL-04 is on its way to lift it
+interface OutPallet { id: string; lane: number; boxes: number; orders: Order[]; firstAt: number; ready: boolean; taken: boolean; x: number; z: number; s: number }
+interface PathPt { x: number; z: number; a: number; rev: boolean; d: number }
+interface Truck {
+  id: string; brand: string; color: string; dock: number;
+  path: PathPt[]; d: number; x: number; z: number; a: number; v: number;
+  state: WhTruckState; loaded: number; pending: number; firstLoadAt: number; orders: Order[];
+}
 interface InPallet { id: string; door: number; sku: string; qty: number; z: number; s: number }
 interface Station { i: number; queue: Order[]; current: Order | null; prog: number; dur: number }
 
 const CUSTOMERS = ['Harlow Market', 'Greenmark', 'Casa Orlano', 'Loom Street', 'Plainware', 'Voltary', 'Norrhem', 'Kettle & Finch', 'Bayridge Home', 'Millstone Co'];
-const FORK_DRIVERS = ['Sam Farouk', 'Maya Chen', 'Leo Brandt'];
+const FORK_DRIVERS = ['Sam Farouk', 'Maya Chen', 'Leo Brandt', 'Rui Costa'];
 const PICKERS = ['Ana Ruiz', 'Kofi Mensah', 'Iris Novak'];
 const PACKERS = ['Dev Patel', 'Lena Fischer'];
 
@@ -302,6 +312,8 @@ export class WhSim {
   pickQty = new Map<string, number>();          // pick slot location -> units
   inbound: (InPallet | null)[] = WH.recvDoors.map(() => null);
   out: OutPallet[] = [];
+  trucks: Truck[] = []; truckT = 1; truckSeq = 4810;
+  shipFork!: Agent;                             // FL-04: moves full pallets from Shipping into the trucks
   boxes: Box[] = [];
   stations: Station[] = WH.stations.map((_, i) => ({ i, queue: [], current: null, prog: 0, dur: 1 }));
   moves: WhMoveDTO[] = [];
@@ -335,7 +347,9 @@ export class WhSim {
     WH.recvDoors.forEach((x, i) => this.forklifts.push(new Agent(this, 'forklift', i, x, WH.forkHomeZ, -H, FORK_DRIVERS[i])));
     WH.pickAisles.forEach((x, i) => this.pickers.push(new Agent(this, 'picker', i, x + this.lane(i), WH.pickNorthZ + this.lane(i), H, PICKERS[i])));
     WH.stations.forEach((s, i) => this.packers.push(new Agent(this, 'packer', i, s.x, s.z - 1.45, H, PACKERS[i])));
-    this.agents = [...this.forklifts, ...this.pickers, ...this.packers];
+    const SH = WH.shipForkHome;
+    this.shipFork = new Agent(this, 'forklift', WH.recvDoors.length, SH.x, SH.z, -H, FORK_DRIVERS[3]);
+    this.agents = [...this.forklifts, this.shipFork, ...this.pickers, ...this.packers];
     WH.shipLanes.forEach((_, k) => this.newOutPallet(k));
 
     for (let k = 0; k < 3; k++) this.newOrder();
@@ -349,8 +363,8 @@ export class WhSim {
   /** One stock movement: updates stock, writes the movement row, and adds it to the live feed. */
   move(type: MoveType, sku: string, qty: number, from: string, to: string, operator: string, orderId: string | null = null) {
     const tx = db.transaction(() => {
-      if (!EXTERNAL.has(from)) stmt.dec.run(qty, sku, from);
-      if (!EXTERNAL.has(to)) stmt.inc.run(sku, to, qty);
+      if (!isExternal(from)) stmt.dec.run(qty, sku, from);
+      if (!isExternal(to)) stmt.inc.run(sku, to, qty);
       stmt.clean.run();
       return stmt.move.run(type, sku, qty, from, to, operator, orderId).lastInsertRowid as number;
     });
@@ -496,8 +510,8 @@ export class WhSim {
       if (!ahead) b.d = Math.min(b.len, b.d + dt * 1.5);
       b.order.prog = 0.7 * (b.d / b.len);
       if (b.d >= b.len) {
-        const pl = this.out.find((p) => p.lane === this.laneNext % 2 && !p.leaving) ?? this.out.find((p) => !p.leaving);
-        if (!pl) continue; // both pallets are leaving: wait at the end of the belt
+        const pl = this.out.find((p) => p.lane === this.laneNext % 2 && !p.ready) ?? this.out.find((p) => !p.ready);
+        if (!pl) continue; // both pallets are full and waiting for a truck: wait at the end of the belt
         this.laneNext++;
         if (!pl.boxes) pl.firstAt = this.time;
         pl.boxes++; pl.orders.push(b.order); b.d = -1;
@@ -507,35 +521,133 @@ export class WhSim {
   }
   private newOutPallet(lane: number) {
     const L = WH.shipLanes[lane];
-    this.out.push({ id: this.nextId('opal'), lane, boxes: 0, orders: [], firstAt: 0, leaving: false, x: L.x, z: L.z, s: 0.01 });
+    this.out.push({ id: this.nextId('opal'), lane, boxes: 0, orders: [], firstAt: 0, ready: false, taken: false, x: L.x, z: L.z, s: 0.01 });
   }
+  /** Outbound pallets fill up at Shipping; a full one waits for FL-04 and a truck at its dock. */
   private updateOut(dt: number) {
     for (const p of this.out) {
-      p.s = p.leaving ? p.s : Math.min(1, p.s + dt * 2);
-      if (!p.leaving) {
-        p.orders.forEach((o) => { o.prog = 0.7 + 0.3 * Math.max(p.boxes / 6, (this.time - p.firstAt) / 40); });
-        if (p.boxes >= 6 || (p.boxes > 0 && this.time - p.firstAt > 40)) p.leaving = true;
+      p.s = Math.min(1, p.s + dt * 2);
+      if (!p.ready) {
+        p.orders.forEach((o) => { o.prog = 0.7 + 0.15 * Math.min(1, Math.max(p.boxes / 6, (this.time - p.firstAt) / 40)); });
+        if (p.boxes >= 6 || (p.boxes > 0 && this.time - p.firstAt > 40)) p.ready = true;
+      }
+    }
+    const f = this.shipFork;
+    if (!f.isFree()) return;
+    for (const p of this.out) {
+      if (!p.ready || p.taken) continue;
+      const t = this.trucks.find((k) => k.dock === WH.shipLanes[p.lane].dock && (k.state === 'Docked' || k.state === 'Loading') && k.loaded + k.pending < WH.truck.cap);
+      if (t) { this.startLoading(f, p, t); return; }
+    }
+  }
+
+  /**
+   * FL-04 lifts a full pallet from its shipping lane (approaching from the east, clear of the conveyor), backs out,
+   * drives to the dock door, raises the forks to the truck bed and pushes the pallet into the trailer.
+   */
+  private startLoading(f: Agent, p: OutPallet, t: Truck) {
+    const L = WH.shipLanes[p.lane], z = L.z, SH = WH.shipForkHome, T = WH.truck, n = p.boxes;
+    const doorX = WH.floor.x1 - 2.8;                // forklift centre when its forks reach into the trailer
+    p.taken = true; t.pending++; t.state = 'Loading';
+    f.task = `Load ${n} box${n > 1 ? 'es' : ''} into ${t.id} at dock S${t.dock + 1}`;
+    f.queue = [
+      { t: 'fork', h: 0.02, d: 1, status: 'To shipping lane' },
+      { t: 'goto', x: SH.x, z, status: 'To shipping lane' }, { t: 'face', a: Math.PI },
+      { t: 'goto', x: L.x + 2.05, z, status: 'To shipping lane' },
+      { t: 'fork', h: 0.25, d: 1, status: 'Lifting pallet', fn: () => { this.out = this.out.filter((q) => q !== p); f.carrying = `1 pallet · ${n} boxes`; } },
+      { t: 'goto', x: SH.x, z, rev: true, status: `To dock S${t.dock + 1}`, fn: () => this.newOutPallet(p.lane) },
+      { t: 'face', a: 0 },
+      { t: 'goto', x: doorX - 1.2, z, status: `To dock S${t.dock + 1}` },
+      { t: 'fork', h: T.bedY - 0.02, d: 1, status: 'Raising to truck bed' },
+      { t: 'goto', x: doorX, z, status: 'Loading truck' },
+      {
+        t: 'fork', h: T.bedY - 0.12, d: 1, status: 'Setting down',
+        fn: () => {
+          t.pending--; t.loaded++; if (t.loaded === 1) t.firstLoadAt = this.time;
+          t.orders.push(...p.orders); f.carrying = null; f.moves++;
+          for (const o of p.orders) {
+            o.prog = 0.9;
+            o.lines.forEach((l) => this.move('SHIP', l.sku, l.qty, `PACK-0${o.station + 1}`, t.id, f.operator, o.id));
+          }
+        },
+      },
+      { t: 'goto', x: SH.x, z, rev: true, status: 'Returning' },
+      { t: 'fork', h: 0, d: 1, status: 'Lowering forks' },
+      { t: 'goto', x: SH.x, z: SH.z, status: 'Returning' }, { t: 'face', a: -H, fn: () => { f.task = ''; } },
+    ];
+  }
+
+  /* ---------- trucks outside the shipping docks ---------- */
+  /** Arrive: down the road at x = inX, turn towards the docks, pull past, back up to the door. Leave: pull out, turn north. */
+  private truckPath(dock: number, arriving: boolean): PathPt[] {
+    const T = WH.truck, zD = WH.shipDocks[dock], R = T.turnR, pts: PathPt[] = [];
+    const add = (x: number, z: number, a: number, rev = false) => {
+      const p = pts[pts.length - 1];
+      pts.push({ x, z, a, rev, d: p ? p.d + Math.hypot(x - p.x, z - p.z) : 0 });
+    };
+    // quarter turns to the left, angle on the circle going down from t0 to t1
+    const arc = (cx: number, cz: number, t0: number, t1: number) => {
+      for (let k = 1; k <= 14; k++) { const t = t0 + ((t1 - t0) * k) / 14; add(cx + R * Math.cos(t), cz + R * Math.sin(t), Math.atan2(-Math.cos(t), Math.sin(t))); }
+    };
+    if (arriving) {
+      add(T.inX, T.spawnZ, H); add(T.inX, zD - R, H);
+      arc(T.inX + R, zD - R, Math.PI, H);
+      add(T.inX + R + 4, zD, 0);
+      add(T.dockX, zD, 0, true);                  // reverse onto the dock
+    } else {
+      add(T.dockX, zD, 0); add(T.outX - R, zD, 0);
+      arc(T.outX - R, zD - R, H, 0);
+      add(T.outX, T.spawnZ, -H);
+    }
+    return pts;
+  }
+  private moveTruck(t: Truck, dt: number) {
+    const P = t.path, end = P[P.length - 1].d;
+    let k = 1; while (k < P.length - 1 && P[k].d <= t.d) k++;
+    const rev = P[k].rev;
+    // slow down before stopping: at the end of the path, or where it changes to reverse
+    const r = P.findIndex((p) => p.rev), stopAt = !rev && r > 0 && P[r - 1].d > t.d ? P[r - 1].d : end;
+    const v = Math.min(rev ? 1.8 : 4.5, 0.5 + (stopAt - t.d) * 0.8);
+    t.d = Math.min(end, t.d + v * dt);
+    while (k < P.length - 1 && P[k].d <= t.d) k++;
+    const a = P[k - 1], b = P[k], u = b.d > a.d ? clamp((t.d - a.d) / (b.d - a.d), 0, 1) : 1;
+    t.x = a.x + (b.x - a.x) * u; t.z = a.z + (b.z - a.z) * u; t.a = a.a + angDiff(b.a, a.a) * u;
+    t.v = b.rev ? -v : v;
+  }
+  private updateTrucks(dt: number) {
+    const T = WH.truck;
+    // only one truck manoeuvres outside the docks at a time (their arrival and departure paths cross)
+    const busy = () => this.trucks.some((t) => t.state === 'Arriving' || (t.state === 'Leaving' && t.z > -34));
+    for (const t of this.trucks) {
+      if (t.state === 'Arriving' || t.state === 'Leaving') {
+        this.moveTruck(t, dt);
+        if (t.d >= t.path[t.path.length - 1].d) {
+          if (t.state === 'Arriving') { t.state = 'Docked'; t.v = 0; } else t.d = -1;
+        }
         continue;
       }
-      const L = WH.shipLanes[p.lane], tx = L.door, tz = WH.floor.z0 + 0.6;
-      const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
-      if (dist > 0.05) { const st = Math.min(dist, dt * 1.6); p.x += (dx / dist) * st; p.z += (dz / dist) * st; }
-      else {
-        p.s -= dt * 1.5;
-        if (p.s <= 0) {
-          for (const o of p.orders) {
-            o.lines.forEach((l) => this.move('SHIP', l.sku, l.qty, `PACK-0${o.station + 1}`, 'CARRIER', `Dock S${p.lane + 1}`, o.id));
-            o.setStatus('Shipped'); this.shippedToday++;
-            this.orders = this.orders.filter((x) => x !== o);
-            this.shipped.unshift(o); if (this.shipped.length > 6) this.shipped.length = 6;
-          }
-          p.s = -1;
+      // at the dock: leave when full, or after a while with something on board (never in the middle of a load)
+      if (t.pending === 0 && (t.loaded >= T.cap || (t.loaded > 0 && this.time - t.firstLoadAt > 120)) && !busy()) {
+        t.state = 'Leaving'; t.path = this.truckPath(t.dock, false); t.d = 0;
+        for (const o of t.orders) {
+          o.setStatus('Shipped'); this.shippedToday++;
+          this.orders = this.orders.filter((x) => x !== o);
+          this.shipped.unshift(o); if (this.shipped.length > 6) this.shipped.length = 6;
         }
       }
     }
-    const gone = this.out.filter((p) => p.s < 0);
-    this.out = this.out.filter((p) => p.s >= 0);
-    gone.forEach((p) => this.newOutPallet(p.lane));
+    this.trucks = this.trucks.filter((t) => t.d >= 0);
+    // one truck manoeuvres at a time; the next one comes in for an empty dock
+    this.truckT -= dt;
+    if (busy() || this.truckT > 0) return;
+    const free = WH.shipDocks.map((_, k) => k).filter((k) => !this.trucks.some((t) => t.dock === k && t.state !== 'Leaving'));
+    if (!free.length) return;
+    const k = pick(free), b = BRANDS[this.truckSeq % BRANDS.length];
+    this.trucks.push({
+      id: `TRK-${++this.truckSeq}`, brand: b.name, color: b.col, dock: k, path: this.truckPath(k, true), d: 0,
+      x: T.inX, z: T.spawnZ, a: H, v: 0, state: 'Arriving', loaded: 0, pending: 0, firstLoadAt: 0, orders: [],
+    });
+    this.truckT = rnd(4, 9);
   }
 
   /* ---------- receiving and putaway ---------- */
@@ -636,6 +748,7 @@ export class WhSim {
     this.updateStations(dt);
     this.updateBoxes(dt);
     this.updateOut(dt);
+    this.updateTrucks(dt);
     this.pickTimes = this.pickTimes.filter((t) => this.time - t < 600);
   }
 
@@ -665,6 +778,10 @@ export class WhSim {
       rack: this.rack.map((s) => (s && s !== 'reserved' ? '1' : '0')).join(''),
       pallets, boxes,
       stations: this.stations.map((st) => ({ i: st.i, totes: st.queue.length, packing: st.current?.id ?? null, prog: st.prog })),
+      trucks: this.trucks.map((t): WhTruckDTO => ({
+        id: t.id, brand: t.brand, color: t.color, x: t.x, z: t.z, a: t.a, v: t.v,
+        dock: t.dock, loaded: t.loaded, cap: WH.truck.cap, state: t.state,
+      })),
     };
   }
 }

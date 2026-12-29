@@ -1,4 +1,7 @@
 'use client';
+import { useState } from 'react';
+import { WarehouseModal } from '@/components/WarehouseModal';
+import { Icon } from '@/components/IconSprite';
 import { PageShell, Pill, Waiting } from '@/components/PageShell';
 import { useYardStream } from '@/lib/useYardStream';
 import { fmt } from '@/lib/format';
@@ -6,11 +9,14 @@ import { SITES } from '../../../shared/constants';
 
 export default function InventoryPage() {
   const { snap, online } = useYardStream();
+  const [inside, setInside] = useState(false);
   const active = snap?.siteIndex ?? 0;
   const pallets = snap ? snap.trucks.reduce((n, t) => n + t.slots.filter(Boolean).length, 0) : 0;
 
   return (
-    <PageShell title="Inventory" subtitle="Stock levels across all warehouses. The active site updates live." online={online}>
+    <PageShell title="Inventory" subtitle="Stock levels across all warehouses. The active site updates live." online={online}
+      actions={<a href="/warehouse" className="btn primary" onClick={(e) => { e.preventDefault(); setInside(true); }}><Icon name="warehouse" size={14} /><span>See inside the warehouse (3D)</span></a>}>
+      {inside && <WarehouseModal onClose={() => setInside(false)} />}
       {!snap && <Waiting online={online} />}
       {snap && (
         <>

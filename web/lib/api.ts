@@ -30,6 +30,13 @@ export const shipmentsApi = {
   remove: (ref: string) => req<void>('DELETE', `/api/shipments/${ref}`),
 };
 
+/** Warehouse-inside simulation (agent ids look like FL-01, PK-02, PA-01). */
+export const whApi = {
+  setSpeed: (speed: number) => post('/api/wh/speed', { speed }),
+  toggleStop: (id: string) => post(`/api/wh/agents/${id}/stop`),
+  toggleCharge: (id: string) => post(`/api/wh/agents/${id}/charge`),
+};
+
 export const api = {
   setSpeed: (speed: number) => post('/api/speed', { speed }),
   setSite: (index: number) => post('/api/site', { index }),
