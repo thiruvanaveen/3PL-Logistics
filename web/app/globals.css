@@ -30,7 +30,10 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.app{display:grid;grid-template-rows:auto 1fr;height:100%}
+.app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);height:100%;height:100dvh}
+/* the app is a fixed full-screen shell: nothing may widen the page and cause sideways scrolling */
+html,body{overflow-x:hidden;max-width:100%}
+.body,.stage,.page,.topbar{min-width:0}
 
 /* ---------- top bar ---------- */
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 20px;background:var(--surface);border-bottom:1px solid var(--border);position:relative;z-index:30}
@@ -100,7 +103,8 @@ button{cursor:pointer}
 .mini{width:44px;height:4px;border-radius:2px;background:var(--surface-alt);overflow:hidden;display:inline-block}.mini i{display:block;height:100%;background:var(--success);transition:width .3s}
 .speed .lbl{align-self:center;padding:0 8px 0 10px;font-size:11px;color:var(--muted);font-weight:500}
 .steps2{position:relative;display:flex;width:520px;padding-top:24px;min-height:100px}
-.rail2{position:absolute;left:52px;right:52px;top:38px;height:3px;border-radius:2px;background:var(--border)}
+.steps2 .step{flex:1;width:auto;min-width:0}
+.rail2{position:absolute;left:10%;right:10%;top:38px;height:3px;border-radius:2px;background:var(--border)}
 .rfill{display:block;height:100%;width:0;border-radius:2px;background:var(--primary);transition:width .35s linear}
 .rfill.go{background-image:repeating-linear-gradient(110deg,rgba(255,255,255,.45) 0 6px,transparent 6px 12px);background-size:24px 100%;animation:rslide .7s linear infinite}
 .rider{position:absolute;top:0;left:52px;width:26px;height:22px;transform:translateX(-50%);display:grid;place-items:center;border-radius:8px;background:var(--primary);color:var(--on-primary);transition:left .35s linear;z-index:3;box-shadow:0 3px 8px color-mix(in srgb,var(--primary) 40%,transparent)}
@@ -174,24 +178,9 @@ button{cursor:pointer}
 .speed button{border:0;background:transparent;padding:6px 12px;border-radius:10px;font-size:12px;font-weight:600;color:var(--muted)}
 .speed button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
 .speed-toggle{display:grid;place-items:center;padding:6px!important}
+.speed-pop,.panels{display:contents}
 .speed.open .speed-toggle{background:var(--primary-bg);color:var(--primary)}
 .nogl{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:var(--muted)}
-@media (max-width:1180px){
-  .mapctl{right:20px;top:auto;bottom:250px;flex-direction:row}
-  .fl-panel{top:96px;right:20px;width:300px}
-  .kpi small,.kpi .sub{display:none}
-  .tracker{max-width:calc(100% - 490px)}
-}
-@media (max-width:900px){
-  .search,.profile div,.site-meta{display:none}
-  .sidebar,.fl-panel,.speed{display:none}
-  .topbar{padding:10px 14px}
-  .kpis{left:12px;top:10px;gap:8px}.kpi{padding:8px 10px;width:auto}.kpi-ico{display:none}.kpi strong{font-size:18px}
-  .tracker{left:12px;bottom:auto;top:84px;max-width:calc(100% - 24px);overflow-x:auto}
-  .ship{display:none}
-  .docks{left:12px;right:12px;bottom:12px;width:auto}
-  .mapctl{bottom:200px;right:12px}
-}
 .nogl.show{display:grid}
 
 /* ---------- content pages (Inventory, Shipments, Dock plan, Forklifts, Team, Reports, Settings) ---------- */
@@ -236,4 +225,176 @@ a.logo{color:inherit;text-decoration:none}
 .hbars{display:flex;flex-direction:column;gap:10px;padding:16px}
 .hbars .row{display:grid;grid-template-columns:120px 1fr 60px;gap:10px;align-items:center;font-size:13px}
 .hbars .row b{text-align:right}
-@media (max-width:900px){.page{padding:16px}.sidebar{display:flex}}
+
+/* ================= responsive: iPad / phone, portrait and landscape ================= */
+.drow .l{min-width:0}
+.drow .l>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* small laptops and iPad landscape (1024–1180) */
+@media (max-width:1180px){
+  .search{width:240px}
+  .profile div:not(.avatar),.profile>.ico{display:none}
+  .mapctl{right:20px;top:auto;bottom:250px;flex-direction:row}
+  .mapctl .sep{width:1px;height:auto;margin:6px 2px}
+  .fl-panel{top:96px;right:20px;width:300px}
+  .kpi small,.kpi .sub{display:none}
+  .kpi{width:auto}
+  .tracker{flex-direction:column;gap:10px;max-width:calc(100% - 490px)}
+  .steps2{width:100%}
+  .ship{min-width:0;padding:8px 10px}
+  .ship .tile{width:40px;height:40px}
+}
+
+/* iPad portrait and phones: the cards stop floating in corners */
+@media (max-width:900px){
+  .topbar{padding:8px 12px;gap:10px}
+  .top-mid{flex:1;min-width:0;gap:10px;justify-content:flex-end}
+  .search{flex:1;width:auto;max-width:none;min-width:0}
+  .search .kbd,.site-meta{display:none}
+  .top-right{gap:6px}
+  /* speed buttons drop down under the bolt instead of widening the bar */
+  .speed{position:relative}
+  .speed-pop{display:flex;align-items:center;gap:2px;position:absolute;top:calc(100% + 8px);right:0;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);z-index:60;white-space:nowrap}
+
+  .kpis{top:10px;left:10px;right:62px;gap:8px;overflow-x:auto;scrollbar-width:none}
+  .kpis::-webkit-scrollbar{display:none}
+  .kpi{flex:1 0 auto;padding:6px 10px}
+  .kpi-ico{display:none}
+  .kpi small{display:block}
+  .kpi strong{font-size:16px}
+  .mapctl{top:10px;right:10px;bottom:auto;flex-direction:column;padding:3px}
+  .mapctl .sep{width:auto;height:1px;margin:2px 6px}
+  .mapctl button{width:36px;height:36px}
+
+  /* tracker + docks share one strip at the bottom: side by side on iPad, swipe between them on phones */
+  .panels{position:absolute;left:0;right:0;bottom:10px;z-index:5;display:flex;align-items:flex-end;gap:10px;padding:0 10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .panels::-webkit-scrollbar{display:none}
+  .panels>.card{position:static;flex:0 0 calc(50% - 5px);width:auto;max-width:none;min-width:0;scroll-snap-align:start}
+  .tracker{flex-direction:column;gap:8px;padding:12px}
+  .docks{padding:12px}
+  .dk-head .where{display:none}
+
+  /* forklift details become a bottom sheet over the strip */
+  .fl-panel{top:auto;bottom:10px;left:10px;right:10px;width:auto;max-height:calc(100% - 20px);overflow:auto;z-index:8}
+  .notice{left:12px;white-space:normal}
+  .page{padding:16px 16px 24px}
+}
+
+/* portrait tablets and phones: the side rail becomes a bottom tab bar */
+@media (max-width:900px) and (orientation:portrait){
+  .body{flex-direction:column}
+  .sidebar{order:2;width:100%;flex-direction:row;justify-content:space-around;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--border);overflow-x:auto;overflow-y:hidden}
+  .sidebar{overflow:hidden}
+  .sidebar a{flex:1 1 0;width:auto;min-width:0;max-width:56px;height:40px} /* 8 tabs always fit, even at 320px */
+}
+
+/* phones (portrait) */
+@media (max-width:600px){
+  .topbar{flex-wrap:wrap;row-gap:8px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
+  .logo{font-size:0;gap:0}
+  .top-mid{order:3;flex:1 1 100%}
+  .site-name{max-width:30vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .site{min-width:0}
+  .site-btn{max-width:100%}
+  .menu{left:auto;right:0;min-width:0;width:min(300px,calc(100vw - 20px))}
+  .round[aria-label="Notifications"]{display:none}
+  .live{padding:5px 9px}
+  .speed-pop .lbl{display:none}
+
+  .kpis{top:8px;left:8px;right:54px;gap:6px}
+  .kpi{padding:5px 9px}
+  .kpi small{font-size:10px}
+  .kpi strong{font-size:15px}
+  .mapctl{top:8px;right:8px}
+  .mapctl [aria-label^="Rotate"],.mapctl .sep{display:none} /* drag to rotate, pinch to zoom */
+
+  /* shipment tracking above, docks below: both always visible, no swiping */
+  .panels{flex-direction:column;align-items:stretch;gap:8px;padding:0 8px;bottom:8px;overflow:visible;scroll-snap-type:none}
+  .panels>.card{flex:none;width:auto;overflow:hidden}
+  .drow .l{flex:1 1 auto}
+  .drow .r{flex:none;gap:6px}
+  .tracker{gap:6px;padding:10px 12px}
+  .tr-head{font-size:13px}
+  .tr-head select{max-width:150px}
+  .steps2{min-height:0;padding-top:22px}
+  .rail2{top:33px}
+  .steps2 .sd{width:24px;height:24px}
+  .step{gap:3px}
+  .step b{font-size:10.5px;line-height:1.15}
+  .step small{font-size:10px}
+  .ship{padding:6px 10px;border-radius:10px}
+  .ship>div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+  .ship b,.ship small,.ship .meta{display:inline;margin:0}
+  .ship .tile,.mini{display:none}
+  .docks{gap:6px;padding:10px 12px}
+  .drow{padding:4px 6px}
+  .rows{max-height:140px;overflow-y:auto}
+
+  /* content pages: compact so a page fits one portrait screen */
+  .page-head{flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:10px}
+  .page-head h1{font-size:20px}
+  .page-head p{font-size:12px;margin-top:2px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
+  .stat{padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+  .page-actions{flex-wrap:wrap;max-width:100%}
+  .page-actions select{max-width:100%}
+  .stat small,.stat .sub{font-size:11px}
+  .stat strong{font-size:18px;margin:2px 0 1px}
+  .page .section-title{font-size:13px;margin:6px 0 6px!important}
+  /* tables turn into wrapped rows, so nothing scrolls sideways */
+  .tbl-wrap{padding:0;margin-bottom:10px;overflow-x:hidden}
+  .tbl,.tbl tbody,.tbl td{display:block}
+  .tbl thead{display:none}
+  .tbl tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:7px 12px;border-top:1px solid var(--border)}
+  .tbl tr:first-child{border-top:0}
+  .tbl td{padding:0;border:0;font-size:12.5px;white-space:normal;min-width:0;max-width:100%}
+  .tbl td.strong{flex-basis:100%}
+  .page .btn{padding:5px 10px;font-size:12px}
+  .page .bar{min-width:60px}
+  .form{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;margin-bottom:10px}
+  .form .btn{grid-column:1/-1}
+  .form label{min-width:0}
+  .form input,.form select{padding:6px 8px;width:100%;min-width:0}
+  .setting{flex-wrap:wrap;padding:10px 12px;gap:8px}
+  .hbars{gap:6px;padding:10px 12px}
+  .hbars .row{grid-template-columns:84px 1fr 52px;font-size:12px}
+}
+/* short phones (SE / mini): drop the secondary lines */
+@media (max-width:600px) and (max-height:720px){
+  .step small,.ship .meta,.stat .sub,.page-head p{display:none}
+  .tbl tr{padding:5px 12px;gap:2px 10px}
+  .tbl td.strong{flex-basis:auto}
+  .page .pill{padding:2px 8px;font-size:11px}
+  .page .btn{padding:4px 9px}
+}
+
+/* portrait phones and tablets: the page itself never scrolls; it fits the screen.
+   Only a list that is longer than the screen (e.g. many shipments) scrolls inside its own card. */
+@media (max-width:900px) and (orientation:portrait){
+  .page{display:flex;flex-direction:column;overflow:hidden}
+  .page>*{flex:none}
+  .page>.card:not(.form){flex:0 1 auto;min-height:0;overflow-y:auto}
+}
+
+/* phones held sideways: short screen, so the cards stack in a column on the right */
+@media (max-height:520px) and (orientation:landscape){
+  .topbar{padding:4px 12px;padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+  .site-meta,.kpi small,.kpi .sub{display:none}
+  .kpis{top:8px;left:8px;right:auto;max-width:calc(100% - min(380px,46%) - 24px);gap:6px}
+  .kpi{padding:5px 9px;width:auto}
+  .kpi-ico{display:none}
+  .kpi strong{font-size:15px}
+  .mapctl{top:auto;bottom:8px;left:8px;right:auto;flex-direction:row;padding:3px}
+  .mapctl .sep{width:1px;height:auto;margin:6px 2px}
+  .mapctl button{width:34px;height:34px}
+  .panels{position:absolute;top:8px;right:8px;bottom:8px;left:auto;width:min(380px,46%);display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:0;overflow-x:hidden;overflow-y:auto;scroll-snap-type:none;z-index:5;scrollbar-width:thin}
+  .panels>.card{position:static;flex:none;width:auto;max-width:none;min-width:0}
+  .tracker{flex-direction:column;gap:6px;padding:10px 12px}
+  .steps2{width:100%;min-height:86px}
+  .ship{min-width:0;padding:8px 10px}
+  .ship .tile,.mini,.dk-head .where{display:none}
+  .docks{padding:10px 12px}
+  .fl-panel{top:8px;bottom:8px;left:8px;right:auto;width:min(340px,50%);max-height:none;overflow:auto;z-index:8}
+  .sidebar{padding-left:env(safe-area-inset-left)}
+  .page{padding:12px 16px 20px}
+}

@@ -11,6 +11,7 @@ import { YardCanvas, type YardHandle } from '@/components/YardCanvas';
 import { useYardStream } from '@/lib/useYardStream';
 import { api } from '@/lib/api';
 import { useTheme } from '@/lib/useTheme';
+import { Icon } from '@/components/IconSprite';
 import type { Snapshot } from '../../shared/types';
 
 export default function YardPage() {
@@ -43,7 +44,7 @@ export default function YardPage() {
           onTheme={toggleTheme}
           onSite={(i) => api.setSite(i)} onSearch={search} onSpeed={(s) => api.setSpeed(s)} />
       )}
-      {!snap && <header className="topbar"><div className="logo">Yardflow</div><div className="top-right"><div className="live" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><span className="dot" /><span>{online ? 'Loading…' : 'Connecting to the API…'}</span></div></div></header>}
+      {!snap && <header className="topbar"><div className="logo"><div className="logo-mark"><Icon name="logo" size={20} /></div>Yardflow</div><div className="top-right"><div className="live" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}><span className="dot" /><span>{online ? 'Loading…' : 'Connecting to the API…'}</span></div></div></header>}
 
       <div className="body">
         <SideRail />
@@ -60,8 +61,11 @@ export default function YardPage() {
                   onClose={() => openForklift(null)}
                   onStop={() => api.toggleStop(selected.i)} onCharge={() => api.toggleCharge(selected.i)} />
               )}
-              <TrackerCard snap={snap} truckId={truckId} onSelect={setTruckId} />
-              <DocksPanel snap={snap} onTruck={setTruckId} onForklift={openForklift} />
+              {/* desktop: the two cards float in the corners; phone/tablet: they share one swipeable strip */}
+              <div className="panels">
+                <TrackerCard snap={snap} truckId={truckId} onSelect={setTruckId} />
+                <DocksPanel snap={snap} onTruck={setTruckId} onForklift={openForklift} />
+              </div>
             </>
           )}
           {!online && snap && <div className="notice show" role="status" style={{ top: 80 }}>Lost connection to the API. Reconnecting…</div>}

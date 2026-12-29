@@ -13,12 +13,13 @@ export function SpeedControl({ speed, onSpeed }: { speed: number; onSpeed: (s: n
         <Icon name="bolt" />
       </button>
       {open && (
-        <>
+        // inline next to the toggle on wide screens; a small drop-down under it on phones and tablets
+        <div className="speed-pop">
           <span className="lbl">Yard speed</span>
           {SPEEDS.map(([s, label]) => (
             <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)}>{label}</button>
           ))}
-        </>
+        </div>
       )}
     </div>
   );

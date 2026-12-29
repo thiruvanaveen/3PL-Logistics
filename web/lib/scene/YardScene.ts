@@ -57,6 +57,9 @@ export class YardScene {
   private selected: number | null = null;
   private raf = 0; private disposed = false;
   private downX = 0; private downY = 0; private dragging = false; private moved = false;
+  private span = 60;
+  private vis = { x0: 0, x1: 1, y0: 0, y1: 1 }; private visKey = ''; private visAt = 0;
+  private pointers = new Map<number, { x: number; y: number }>(); private pinch = 0;
   private ro: ResizeObserver;
 
   onPick: (p: Pick | null) => void = () => {};
@@ -93,6 +96,7 @@ export class YardScene {
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointercancel', this.onCancel);
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(box);
@@ -150,6 +154,7 @@ export class YardScene {
     this.disposed = true; cancelAnimationFrame(this.raf); this.ro.disconnect();
     this.canvas.removeEventListener('pointerdown', this.onDown); this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp); this.canvas.removeEventListener('wheel', this.onWheel);
+    this.canvas.removeEventListener('pointercancel', this.onCancel);
     this.renderer.dispose();
   }
 
@@ -166,21 +171,71 @@ export class YardScene {
     const box = new THREE.Box3().setFromObject(this.w.wh);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const span = Math.max(size.x, size.z) * theme.camMargin; // per-site margin: tighter on some sites, looser on others
-    const fov = (this.cam.fov * Math.PI) / 180;
-    this.baseDist = span / 2 / Math.tan(fov / 2);
+    this.span = Math.max(size.x, size.z) * theme.camMargin; // per-site margin: tighter on some sites, looser on others
+    this.updateDist();
     this.az0 = Math.PI / 4; this.el0 = 0.6;
     this.az = this.az0; this.el = this.el0; this.zoom = 1; this.followIndex = null;
     this.target.set(center.x + 2, 0, center.z + 13);
     this.placeCam();
   }
+  /** Camera distance that fits the yard in whichever view angle is narrower, so tall phone screens
+   * (portrait) still show the whole warehouse instead of cropping its sides. */
+  private updateDist() {
+    const h = this.box.clientHeight || 1;
+    const t = Math.tan((this.cam.fov * Math.PI) / 360);
+    // fit inside the part of the canvas the cards leave uncovered (never planning for less than 55% of the height)
+    const visH = Math.max(this.vis.y1 - this.vis.y0, h * 0.55), visW = this.vis.x1 - this.vis.x0;
+    this.baseDist = this.span / 2 / Math.min((t * visH) / h, (t * visW) / h);
+  }
+  /** On phones and tablets the cards cover the bottom (portrait) or the right (landscape) of the canvas.
+   * This finds the uncovered area and shifts the camera image so the yard is centred in it, not behind the cards. */
+  private applyInsets(force = false) {
+    const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return;
+    const stage = this.box.getBoundingClientRect(), root = this.box.parentElement;
+    let x0 = 0, x1 = w, y0 = 0, y1 = h;
+    const p = root?.querySelector('.panels') as HTMLElement | null;
+    if (p && getComputedStyle(p).display !== 'contents') {
+      const r = p.getBoundingClientRect();
+      if (r.width && r.height) {
+        if (r.width < w * 0.7) x1 = Math.max(w * 0.4, r.left - stage.left); // column on the right
+        else {
+          y1 = Math.max(h * 0.3, r.top - stage.top); // strip along the bottom
+          const k = root?.querySelector('.kpis'); if (k) y0 = Math.min(y1 - 40, k.getBoundingClientRect().bottom - stage.top);
+        }
+      }
+    }
+    const key = [w, h, x0, x1, y0, y1].map(Math.round).join(',');
+    if (!force && key === this.visKey) return;
+    this.visKey = key; this.vis = { x0, x1, y0, y1 };
+    const dx = w / 2 - (x0 + x1) / 2, dy = h / 2 - (y0 + y1) / 2;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) this.cam.clearViewOffset();
+    else this.cam.setViewOffset(w, h, dx, dy, w, h);
+    this.updateDist(); this.placeCam();
+  }
   private resize() {
     const w = this.box.clientWidth, h = this.box.clientHeight; if (!w || !h) return;
     this.renderer.setSize(w, h, false);
-    this.cam.aspect = w / h; this.cam.fov = w < 900 ? 44 : 32; this.placeCam();
+    this.cam.aspect = w / h; this.cam.fov = w < 900 ? 44 : 32;
+    this.vis = { x0: 0, x1: w, y0: 0, y1: h };
+    this.applyInsets(true);
   }
-  private onDown = (e: PointerEvent) => { this.dragging = true; this.moved = false; this.downX = e.clientX; this.downY = e.clientY; this.canvas.setPointerCapture(e.pointerId); };
+  private pinchDist() {
+    const [a, b] = [...this.pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  private onDown = (e: PointerEvent) => {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.canvas.setPointerCapture(e.pointerId);
+    if (this.pointers.size === 2) { this.pinch = this.pinchDist(); this.moved = true; return; } // two fingers: pinch to zoom
+    this.dragging = true; this.moved = false; this.downX = e.clientX; this.downY = e.clientY;
+  };
   private onMove = (e: PointerEvent) => {
+    if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size === 2) {
+      const d = this.pinchDist();
+      if (this.pinch > 0 && d > 0) this.zoomBy(d / this.pinch);
+      this.pinch = d; return;
+    }
     if (!this.dragging) return;
     const dx = e.clientX - this.downX, dy = e.clientY - this.downY;
     if (Math.abs(dx) + Math.abs(dy) > 4) this.moved = true;
@@ -191,6 +246,9 @@ export class YardScene {
     }
   };
   private onUp = (e: PointerEvent) => {
+    const wasPinch = this.pointers.size > 1;
+    this.pointers.delete(e.pointerId);
+    if (wasPinch) { this.pinch = 0; this.dragging = false; return; } // lifting one finger of a pinch is not a tap
     this.dragging = false; if (this.moved) return;
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -204,11 +262,14 @@ export class YardScene {
     if (o.userData.truckId !== undefined) this.onPick({ kind: 'truck', id: o.userData.truckId });
     else this.onPick({ kind: 'forklift', index: o.userData.forklift });
   };
+  private onCancel = (e: PointerEvent) => { this.pointers.delete(e.pointerId); this.pinch = 0; this.dragging = false; };
   private onWheel = (e: WheelEvent) => { e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY * 0.0012)); };
 
   /* ------------------------------------------------------------- per-frame pose */
   private frame = (now: number) => {
     if (this.disposed) return;
+    // the cards can change size (tab switch, data arriving), so re-check the uncovered area twice a second
+    if (now - this.visAt > 500) { this.visAt = now; this.applyInsets(); }
     this.pose(now);
     this.renderer.render(this.scene, this.cam);
     this.raf = requestAnimationFrame(this.frame);

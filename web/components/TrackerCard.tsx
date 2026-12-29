@@ -22,8 +22,9 @@ export function TrackerCard({ snap, truckId, onSelect }: { snap: Snapshot; truck
     // keyed by truck id so the rail restarts cleanly for a new truck; inside, the same nodes live on and CSS transitions animate them
     body = (
       <div className="steps2" key={t.id}>
-        <div className="rail2"><i className={`rfill${moving || t.state === 'WORK' ? ' go' : ''}`} style={{ width: (pos / 4) * 416 }} /></div>
-        <div className={`rider${moving ? ' go' : ''}`} style={{ left: 52 + (pos / 4) * 416 }}><Icon name="truck" size={14} /></div>
+        {/* five equal columns: the rail runs from the centre of the first (10%) to the centre of the last (90%) */}
+        <div className="rail2"><i className={`rfill${moving || t.state === 'WORK' ? ' go' : ''}`} style={{ width: `${(pos / 4) * 100}%` }} /></div>
+        <div className={`rider${moving ? ' go' : ''}`} style={{ left: `${10 + (pos / 4) * 80}%` }}><Icon name="truck" size={14} /></div>
         {ICONS.map((n, i) => (
           <div key={n} className={`step ${i < cur ? 'done' : i === cur ? 'active' : 'todo'}`}>
             <div className="sd"><Icon name={n} size={14} /></div>
